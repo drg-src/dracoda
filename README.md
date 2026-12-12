@@ -1,6 +1,6 @@
 # Dracoda
 
-Dracoda splits the key to your files among people or places you trust. Any k of the n shares open the files, and fewer than k tell nothing about the key. **No outside cryptographic review yet.** Version 1.0.0, Linux only.
+Dracoda splits the key to your files among people or places you trust. You choose the numbers: any k of the n shares open the files (k from 2 up to n, n up to 255), and fewer than k tell nothing about the key. **No outside cryptographic review yet.** Version 1.0.0, Linux only.
 
 Dracoda makes a random 32-byte key and splits it into n shares, so that any k of them rebuild it. The key is the seed
 of a hybrid public key (X-Wing: ML-KEM-768, the post-quantum half, and X25519). Sealing a file needs only the keyset
@@ -44,29 +44,55 @@ distributions, Linux on its own hardware, other architectures, macOS and Windows
 
 ## Check a download
 
-Put the five release files in one folder, together with `allowed_signers` from drg-src.dev. Never take
-`allowed_signers` from the same download. The release key's fingerprint is
-`SHA256:s+mi1MTTf8D4XoKMCZY/na1PODDhsNttdgRjOxT0AgM` (Ed25519), the same as in SECURITY.md and on drg-src.dev.
-Then run:
+Do this before you install. It shows that the files are the ones signed with the Dracoda release key and that
+nothing changed them on the way.
 
-```sh
-ssh-keygen -Y verify -f allowed_signers -I release@drg-src.dev -n dracoda-release@drg-src.dev -s SHA256SUMS.sig < SHA256SUMS
-sha256sum -c SHA256SUMS
-```
+1. Put the five release files in one folder and open a terminal there.
+2. Get the list of release keys from the website, not from GitHub:
 
-The first line must say "Good ... signature", and the key fingerprint it prints must be the one above. If it says
-anything else, stop, even if the second line then says OK. The second line must say OK for each of the three
-files. A good signature shows that the checksums were signed with the release key. It does not show that the code
-is free of bugs, that you can rebuild it byte for byte, or that the build computer was clean.
+   ```sh
+   curl -fsSLO https://drg-src.dev/dracoda/allowed_signers
+   ```
 
-The private half of the release key is protected by a passphrase and sealed with Dracoda itself. Two of the three
-shares of that keyset, which is enough to open it, are on the signing computer, and the third is on paper. So the
-passphrase is the one thing that someone with that computer still lacks. To sign, the key is opened only into
-/dev/shm (memory, with swap off), and it is removed afterwards.
+   Why the website: someone who could replace the files on GitHub could also replace a key list stored next to
+   them. The website is a second, separate place. The repository and the source archive hold a copy too; do not use
+   those for this check.
+3. Check the signature:
+
+   ```sh
+   ssh-keygen -Y verify -f allowed_signers -I release@drg-src.dev -n dracoda-release@drg-src.dev -s SHA256SUMS.sig < SHA256SUMS
+   ```
+
+   `-I` names who signed, `-n` names what the signature is for. The answer must be this line:
+
+   ```
+   Good "dracoda-release@drg-src.dev" signature for release@drg-src.dev with ED25519 key SHA256:s+mi1MTTf8D4XoKMCZY/na1PODDhsNttdgRjOxT0AgM
+   ```
+
+   The key at the end must be the same as in SECURITY.md and on drg-src.dev. If you see anything else, stop and
+   do not install.
+4. Check the files:
+
+   ```sh
+   sha256sum -c SHA256SUMS
+   ```
+
+   You must see `OK` three times: the program, the source and the crate list. If not, stop.
+
+What this shows: the files were signed with the release key. What it does not show: that the code has no bugs,
+that a rebuild gives the same bytes, or that the build computer was clean.
+
+If the release key is ever lost or exposed, a new key is announced on drg-src.dev and in SECURITY.md.
+
+How the release key is kept: it is sealed with Dracoda itself (any 2 of 3 shares) and also has a passphrase. Two
+shares stay on the signing computer and one is on paper. The shares are there so the key survives if that computer
+dies; the passphrase is what protects it if the computer is stolen. To sign, the key is opened only in memory
+(/dev/shm, with swap off) and removed afterwards.
 
 ## Quick start
 
-Two of three shares open your files. `dracoda` with no arguments prints the same outline.
+In this example, any two of three shares open your files (`--k 2 --n 3`). Pick your own numbers with `--k` and
+`--n`. `dracoda` with no arguments prints the same outline.
 
 1. Install it and check it (the two sections above).
 2. Check that it is on PATH: `dracoda --version` must end with `self-test: passed (...)`.
@@ -267,6 +293,61 @@ same). A line cut short by a crash is reported as torn, not as an edit. It also 
 before it are covered only by a paper head taken at or before it. Every finding is a warning. The log never blocks
 a command.
 
+## Rotate and reshare
+
+```
+dracoda rotate begin --keyset PATH --expect-fp FP --share PATH ... --new-share x=PATH ... [--k K] [--n N] [--label x=TEXT ...]
+dracoda drill --keyset PATH --share NEW_SHARE ... --expect-fp NEW_FP
+dracoda rotate finish --keyset PATH --expect-fp OLD_FP --share PATH ... --new-expect-fp NEW_FP --new-share PATH ... --rewrap FILE ...
+```
+
+- Stop every program that seals files before `begin`. `begin` writes the new shares one at a time and reads each
+  one back right after writing it. That read comes from the system's cache, so it catches a wrong format or a file
+  changed in place, but not a medium that loses what it stored. Disconnect and reconnect each medium before the
+  `drill`. Then `begin` archives the old keyset as `PATH.epochE.old` and puts the new keyset at `PATH` at once, so
+  a sealer still on the old fingerprint fails from then on. Update every sealer's `--expect-fp` to the new
+  fingerprint. At the end, `begin` prints a summary and the `drill` and `finish` lines with your paths and both
+  fingerprints filled in (`FILE` stands for a sealed file, with one `--rewrap` for each).
+- The new shares are in use as soon as the keyset at `PATH` shows the new fingerprint (check with
+  `dracoda drill --keyset PATH --share NEW_SHARE ... --expect-fp NEW_FP`), even if `begin` was cut off before it
+  said so. From then on, never delete the new keyset or the new shares. You can undo a swap as long as nothing was
+  re-wrapped and nothing was sealed with the new fingerprint: copy `PATH.epochE.old` back over `PATH`, and the new
+  shares are unused again. A file sealed with the new fingerprint opens only with the new shares, so keep them as
+  long as such a file exists.
+- Run `finish` before any later `begin`. Files the last `finish` did not move can no longer be moved after the next
+  swap (they stay readable only through the older archive with the older shares). `begin` warns when an earlier
+  rotation's archive exists.
+- `finish` re-wraps each listed file to the new key. It checks the re-wrapped copy, read back after writing, before
+  it replaces the file, and you can run it again at any time (after a crash, or after a failed flush). It flushes
+  the keyset's folder before it moves any file, and it ends with exit 0 only when every file is new and every
+  folder flush of that run worked. After a failed flush, check the medium (for example in the system log) before
+  you trust a later exit 0, because a write error may not be reported a second time. Files you do not list stay
+  under the old key and still open with the old shares through `PATH.epochE.old`. Destroy old shares only when no
+  such file is needed. Hard links to a re-wrapped file keep the old content.
+- The files belong to whoever runs rotate. The keyset, the archive and the re-wrapped files end up with mode 0600
+  and that user and group, so a sealer that runs as another user then fails (exit 3). A sealed file owned by
+  another user is left alone.
+- "Every file is old or new at every moment" assumes an atomic rename. This is not verified for WSL drvfs (/mnt/c)
+  or for FAT and exFAT media. Writes that must not replace a file use a hard link where the file system has them.
+- `seal` refuses a keyset named `*.epochN.old` (this only catches mistakes and is not a security boundary).
+
+Rotate claims:
+
+- Every listed file opens under exactly one keyset after every step (begin, a partial finish, the rest).
+- A begin that stops after the archive leaves the old keyset in charge. A failure after the swap's rename keeps the
+  new shares and says so.
+- finish replaces a file only after its re-wrapped copy has opened in full, and never one that was replaced in the
+  meantime.
+- A crash before a rename leaves the file old. Running finish again completes it and leaves the stray temp file
+  alone.
+- finish reports exit 0 only after its folder flushes worked, and it moves no file before the keyset's folder is
+  flushed.
+- Rotate draws no new data key. Each file keeps its own.
+- Only one rotate (begin or finish) runs per keyset folder at a time. A second one exits with 2 while the first holds
+  the folder lock, which the system drops when the first ends or is killed. The lock covers the whole folder, so two
+  keysets in one folder cannot rotate at once, and a file system that refuses locks (some network shares) cannot
+  rotate (exit 3).
+
 ## What it does
 
 - Any k of n shares rebuild a random key.
@@ -407,58 +488,3 @@ their data.
 
 MIT OR Apache-2.0, at your choice (LICENSE-MIT, LICENSE-APACHE). Third-party crates keep their own licences, and
 their texts are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-
-## Rotate and reshare
-
-```
-dracoda rotate begin --keyset PATH --expect-fp FP --share PATH ... --new-share x=PATH ... [--k K] [--n N]
-dracoda drill --keyset PATH --share NEW_SHARE ... --expect-fp NEW_FP
-dracoda rotate finish --keyset PATH --expect-fp OLD_FP --share PATH ... --new-expect-fp NEW_FP --new-share PATH ... --rewrap FILE ...
-```
-
-- Stop every program that seals files before `begin`. `begin` writes the new shares one at a time and reads each
-  one back right after writing it. That read comes from the system's cache, so it catches a wrong format or a file
-  changed in place, but not a medium that loses what it stored. Disconnect and reconnect each medium before the
-  `drill`. Then `begin` archives the old keyset as `PATH.epochE.old` and puts the new keyset at `PATH` at once, so
-  a sealer still on the old fingerprint fails from then on. Update every sealer's `--expect-fp` to the new
-  fingerprint. At the end, `begin` prints a summary and the `drill` and `finish` lines with your paths and both
-  fingerprints filled in (`FILE` stands for a sealed file, with one `--rewrap` for each).
-- The new shares are in use as soon as the keyset at `PATH` shows the new fingerprint (check with
-  `dracoda drill --keyset PATH --share NEW_SHARE ... --expect-fp NEW_FP`), even if `begin` was cut off before it
-  said so. From then on, never delete the new keyset or the new shares. You can undo a swap as long as nothing was
-  re-wrapped and nothing was sealed with the new fingerprint: copy `PATH.epochE.old` back over `PATH`, and the new
-  shares are unused again. A file sealed with the new fingerprint opens only with the new shares, so keep them as
-  long as such a file exists.
-- Run `finish` before any later `begin`. Files the last `finish` did not move can no longer be moved after the next
-  swap (they stay readable only through the older archive with the older shares). `begin` warns when an earlier
-  rotation's archive exists.
-- `finish` re-wraps each listed file to the new key. It checks the re-wrapped copy, read back after writing, before
-  it replaces the file, and you can run it again at any time (after a crash, or after a failed flush). It flushes
-  the keyset's folder before it moves any file, and it ends with exit 0 only when every file is new and every
-  folder flush of that run worked. After a failed flush, check the medium (for example in the system log) before
-  you trust a later exit 0, because a write error may not be reported a second time. Files you do not list stay
-  under the old key and still open with the old shares through `PATH.epochE.old`. Destroy old shares only when no
-  such file is needed. Hard links to a re-wrapped file keep the old content.
-- The files belong to whoever runs rotate. The keyset, the archive and the re-wrapped files end up with mode 0600
-  and that user and group, so a sealer that runs as another user then fails (exit 3). A sealed file owned by
-  another user is left alone.
-- "Every file is old or new at every moment" assumes an atomic rename. This is not verified for WSL drvfs (/mnt/c)
-  or for FAT and exFAT media. Writes that must not replace a file use a hard link where the file system has them.
-- `seal` refuses a keyset named `*.epochN.old` (this only catches mistakes and is not a security boundary).
-
-Rotate claims:
-
-- Every listed file opens under exactly one keyset after every step (begin, a partial finish, the rest).
-- A begin that stops after the archive leaves the old keyset in charge. A failure after the swap's rename keeps the
-  new shares and says so.
-- finish replaces a file only after its re-wrapped copy has opened in full, and never one that was replaced in the
-  meantime.
-- A crash before a rename leaves the file old. Running finish again completes it and leaves the stray temp file
-  alone.
-- finish reports exit 0 only after its folder flushes worked, and it moves no file before the keyset's folder is
-  flushed.
-- Rotate draws no new data key. Each file keeps its own.
-- Only one rotate (begin or finish) runs per keyset folder at a time. A second one exits with 2 while the first holds
-  the folder lock, which the system drops when the first ends or is killed. The lock covers the whole folder, so two
-  keysets in one folder cannot rotate at once, and a file system that refuses locks (some network shares) cannot
-  rotate (exit 3).

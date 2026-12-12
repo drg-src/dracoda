@@ -32,8 +32,9 @@ security contact or your national CERT/CSIRT, and give them reasonable time to a
 
 ## What a release's signature does and does not show
 `SHA256SUMS` is signed with the release key (Ed25519, ssh signature, namespace dracoda-release@drg-src.dev).
-README.md "Check a download" shows how to check it. Take `allowed_signers` from drg-src.dev, never from the same download, and
-check that `ssh-keygen -Y verify` names the release key
-`SHA256:s+mi1MTTf8D4XoKMCZY/na1PODDhsNttdgRjOxT0AgM`, the same as in README.md. A good signature shows that the
-checksums were signed with that key. It does not show that the code is free of bugs, that you can rebuild it byte
-for byte, or that the build computer was clean. A revoked key is announced on drg-src.dev and in this file.
+README.md "Check a download" shows how to check it. Take `allowed_signers` from
+https://drg-src.dev/dracoda/allowed_signers, never from the same download or the repository, and check that
+`ssh-keygen -Y verify` names the release key `SHA256:s+mi1MTTf8D4XoKMCZY/na1PODDhsNttdgRjOxT0AgM`, the same as in
+README.md. A good signature shows that the checksums were signed with that key. It does not show that the code is
+free of bugs, that you can rebuild it byte for byte, or that the build computer was clean. A revoked key is announced
+on drg-src.dev and in this file.
