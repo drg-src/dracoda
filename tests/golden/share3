@@ -1,0 +1,11 @@
+# Dracoda share (dracoda1), no outside cryptographic review yet.
+# share x=3 of n=3; any k=2 of them rebuild the key; fewer reveal nothing about it.
+# label: PUBLISHED-TEST-KEY-NOT-SECRET
+# keyset_id 8965118ea1c2ca79a73686d3061c65af
+# fingerprint 4ea60ee44d8ba4e1b3d6482e13b8ab1c
+# epoch 1  prev none
+# kem xwing-d11
+# Write the fingerprint by hand on paper too: rebuilding a lost keyset needs it typed in.
+# Lost keyset: dracoda rebuild-keyset --k 2 --n 3 --epoch 1 --prev none --kem xwing-d11 --expect-fp <fingerprint> --share <file> ... --keyset <new path>
+# Keep this file away from the other shares: shares stored together defeat the scheme.
+dracoda1-8965118ea1c2ca79a73686d3061c65af-4ea60ee44d8ba4e1b3d6482e13b8ab1c-2-3-648f64ff94-74966226ba-43e33f37a4-7f47b4bf69-de1ce6d2f4-f8d633affd-5edc2ef629-40bcaa915a-e1538cca

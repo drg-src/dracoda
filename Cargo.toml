@@ -1,0 +1,46 @@
+[package]
+name = "dracoda"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.100.1"
+publish = false
+description = "Post-quantum split-key encryption (X-Wing: ML-KEM-768 + X25519, ChaCha20-Poly1305; Shamir over GF(2^8)). No outside cryptographic review yet."
+license = "MIT OR Apache-2.0"
+
+[lib]
+path = "src/lib.rs"
+
+# Each crate and each version was chosen one by one and checked before use.
+# Exact pins: a version bump is a reviewed change.
+[dependencies]
+chacha20poly1305 = { version = "=0.11.0", default-features = false, features = ["alloc", "zeroize"] }
+hkdf = "=0.13.0"
+hmac = { version = "=0.13.0", features = ["zeroize"] }
+sha2 = { version = "=0.11.3", features = ["zeroize"] }
+zeroize = "=1.9.2"
+subtle = "=2.6.1"
+getrandom = "=0.4.3"
+# Seal key: X-Wing draft -11 construction, zeroize only.
+x-wing = { version = "=0.1.1", default-features = false, features = ["zeroize"] }
+# Direct only to switch on their zeroize feature (x-wing does not pass it on): the sponge
+# state after SHAKE256(seed) is wiped on drop.
+sha3 = { version = "=0.12.0", default-features = false, features = ["zeroize"] }
+shake = { version = "=0.1.0", default-features = false, features = ["zeroize"] }
+# Direct for the low-order public key check at seal; same version and features as via x-wing.
+x25519-dalek = { version = "=3.0.0", default-features = false, features = ["static_secrets", "zeroize"] }
+# Direct for the O_NOFOLLOW and O_NONBLOCK constants, and in the binary only for setrlimit RLIMIT_CORE and prctl
+# PR_SET_DUMPABLE (src/harden.rs, the one unsafe module; the library forbids unsafe). Same version as via getrandom.
+libc = { version = "=0.2.191", default-features = false }
+
+# Tests only, never in the binary: the Wycheproof ML-KEM-768 vectors in tests/vectors run against ml-kem
+# directly in the test suite (kept in the build tree). Same version and checksum as in Cargo.lock through x-wing.
+[dev-dependencies]
+ml-kem = { version = "=0.3.4", default-features = false }
+
+[profile.release]
+overflow-checks = true
+panic = "unwind"  # drops run on a panic, so zeroize wipes secret buffers
+
+# Dependencies optimized in debug and test builds (the 1,120-decapsulation test runs in seconds, not 26 s).
+[profile.dev.package."*"]
+opt-level = 3

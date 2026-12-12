@@ -1,0 +1,4 @@
+# FIPS 197 section 4.2: {57} * {83} = {c1}
+a 57
+b 83
+product c1
