@@ -1,0 +1,3 @@
+# Byte-exact test data: never convert line endings (a CR in a share or keyset is a refusal by design).
+tests/golden/** -text
+tests/vectors/** -text
