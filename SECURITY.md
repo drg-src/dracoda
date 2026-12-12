@@ -36,5 +36,5 @@ README.md "Check a download" shows how to check it. Take `allowed_signers` from
 https://drg-src.dev/dracoda/allowed_signers, never from the same download or the repository, and check that
 `ssh-keygen -Y verify` names the release key `SHA256:s+mi1MTTf8D4XoKMCZY/na1PODDhsNttdgRjOxT0AgM`, the same as in
 README.md. A good signature shows that the checksums were signed with that key. It does not show that the code is
-free of bugs, that you can rebuild it byte for byte, or that the build computer was clean. A revoked key is announced
-on drg-src.dev and in this file.
+free of bugs, that you can rebuild it byte for byte, or that the build computer was clean. A revoked key and its
+replacement are announced on drg-src.dev and in this file; trust a new key only when both places show the same one.

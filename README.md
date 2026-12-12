@@ -51,7 +51,7 @@ nothing changed them on the way.
 2. Get the list of release keys from the website, not from GitHub:
 
    ```sh
-   curl -fsSLO https://drg-src.dev/dracoda/allowed_signers
+   curl --proto =https --proto-redir =https -fsSLO https://drg-src.dev/dracoda/allowed_signers
    ```
 
    Why the website: someone who could replace the files on GitHub could also replace a key list stored next to
@@ -63,14 +63,15 @@ nothing changed them on the way.
    ssh-keygen -Y verify -f allowed_signers -I release@drg-src.dev -n dracoda-release@drg-src.dev -s SHA256SUMS.sig < SHA256SUMS
    ```
 
-   `-I` names who signed, `-n` names what the signature is for. The answer must be this line:
+   `-I` names who signed, `-n` names what the signature is for. ssh-keygen must print a line that starts with `Good`
+   and ends with this key. With OpenSSH 10.2 it looks like this:
 
    ```
    Good "dracoda-release@drg-src.dev" signature for release@drg-src.dev with ED25519 key SHA256:s+mi1MTTf8D4XoKMCZY/na1PODDhsNttdgRjOxT0AgM
    ```
 
-   The key at the end must be the same as in SECURITY.md and on drg-src.dev. If you see anything else, stop and
-   do not install.
+   The key at the end must be `SHA256:s+mi1MTTf8D4XoKMCZY/na1PODDhsNttdgRjOxT0AgM`, the same as in SECURITY.md. If
+   you see anything else, stop and do not install.
 4. Check the files:
 
    ```sh
@@ -82,12 +83,13 @@ nothing changed them on the way.
 What this shows: the files were signed with the release key. What it does not show: that the code has no bugs,
 that a rebuild gives the same bytes, or that the build computer was clean.
 
-If the release key is ever lost or exposed, a new key is announced on drg-src.dev and in SECURITY.md.
+If the release key is ever lost or exposed, a new key is announced on drg-src.dev and in SECURITY.md. Trust a new
+key only when both places show the same one.
 
 How the release key is kept: it is sealed with Dracoda itself (any 2 of 3 shares) and also has a passphrase. Two
-shares stay on the signing computer and one is on paper. The shares are there so the key survives if that computer
-dies; the passphrase is what protects it if the computer is stolen. To sign, the key is opened only in memory
-(/dev/shm, with swap off) and removed afterwards.
+shares stay on the signing computer and one is on paper. So someone who takes that computer still needs the
+passphrase. To sign, the key is opened only into /dev/shm (a folder in memory) with swap off, and removed
+afterwards. The signing runs in WSL, and Windows may still page that memory to its own disk.
 
 ## Quick start
 
